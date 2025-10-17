@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор похудения + вода</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial, sans-serif; padding: 20px; background: #fdf6f0; }
+h1 { text-align: center; color: #e67e22; }
+input, select { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+button { padding: 10px 20px; background: #e67e22; color: white; border: none; cursor: pointer; margin-top: 10px; }
+button:hover { background: #d35400; }
+.result { margin-top: 20px; padding: 15px; background: #fff3e0; border-radius: 8px; }
+canvas { margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<h1>Калькулятор похудения</h1>
+
+<form id="calcForm">
+  <label>Пол:</label>
+  <select id="gender">
+    <option value="male">Мужчина</option>
+    <option value="female">Женщина</option>
+  </select>
+
+  <label>Возраст:</label>
+  <input type="number" id="age" placeholder="лет" required>
+
+  <label>Рост (см):</label>
+  <input type="number" id="height" placeholder="см" required>
+
+  <label>Вес (кг):</label>
+  <input type="number" id="weight" placeholder="кг" required>
+
+  <label>Желаемый вес (кг):</label>
+  <input type="number" id="goalWeight" placeholder="кг" required>
+
+  <label>Активность:</label>
+  <select id="activity">
+    <option value="1.2">Сидячий образ жизни</option>
+    <option value="1.375">Лёгкая активность</option>
+    <option value="1.55">Средняя активность</option>
+    <option value="1.725">Высокая активность</option>
+  </select>
+
+  <label>Зона акцента:</label>
+  <select id="focus">
+    <option value="общая">Общее снижение жира</option>
+    <option value="живот">Живот</option>
+    <option value="ноги">Ноги</option>
+    <option value="руки">Руки</option>
+  </select>
+
+  <button type="button" onclick="calculate()">Рассчитать</button>
+</form>
+
+<div class="result" id="result"></div>
+
+<canvas id="progressChart" width="400" height="200"></canvas>
+
+<script>
+function calculate() {
+  const gender = document.getElementById('gender').value;
+  const age = parseInt(document.getElementById('age').value);
+  const height = parseInt(document.getElementById('height').value);
+  const weight = parseInt(document.getElementById('weight').value);
+  const goalWeight = parseInt(document.getElementById('goalWeight').value);
+  const activity = parseFloat(document.getElementById('activity').value);
+  const focus = document.getElementById('focus').value;
+
+  // ИМТ
+  const bmi = (weight / ((height/100)**2)).toFixed(1);
+
+  // BMR
+  let bmr;
+  if (gender === 'male') {
+    bmr = 10*weight + 6.25*height - 5*age + 5;
+  } else {
+    bmr = 10*weight + 6.25*height - 5*age - 161;
+  }
+
+  // TDEE
+  const tdee = Math.round(bmr * activity);
+
+  // Дефицит 15%
+  const deficit = Math.round(tdee * 0.15);
+  const caloriesToEat = tdee - deficit;
+
+  // Ккал для похудения
+  const totalFatKcal = (weight - goalWeight) * 7700;
+  const weeks = Math.ceil((weight - goalWeight) / 0.5);
+
+  // Норма воды
+  const water = (weight * 0.035).toFixed(1);
+
+  const focusText = focus === 'общая' ? 'Общее снижение жира' : `Сфокусируйтесь на ${focus}`;
+
+  document.getElementById('result').innerHTML = `
+    <b>ИМТ:</b> ${bmi} <br>
+    <b>Суточная норма калорий:</b> ${tdee} ккал <br>
+    <b>Калорий для похудения:</b> ${caloriesToEat} ккал <br>
+    <b>Дефицит калорий всего:</b> ${totalFatKcal} ккал <br>
+    <b>Примерное время достижения цели:</b> ${weeks} недель <br>
+    <b>Норма воды:</b> ${water} л/день <br>
+    <b>Зона акцента:</b> ${focusText}
+  `;
+
+  // Прогресс похудения график
+  const labels = [];
+  const data = [];
+  let tempWeight = weight;
+  for (let i = 1; i <= weeks; i++) {
+    tempWeight -= 0.5;
+    if(tempWeight < goalWeight) tempWeight = goalWeight;
+    labels.push(`Неделя ${i}`);
+    data.push(tempWeight.toFixed(1));
+  }
+
+  const ctx = document.getElementById('progressChart').getContext('2d');
+  if(window.myChart) window.myChart.destroy();
+  window.myChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Вес (кг)',
+        data: data,
+        borderColor: '#e67e22',
+        fill: false,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true }
+      },
+      scales: {
+        y: { beginAtZero: false }
+      }
+    }
+  });
+}
+</script>
+
+</body>
+</html>
