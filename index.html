@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Калькулятор калорий</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; }
+input, select, button { margin: 5px 0; padding: 5px; width: 100%; max-width: 300px; }
+label { font-weight: bold; }
+#chartContainer { width: 100%; max-width: 600px; margin-top: 20px; }
+.warning { color: red; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>Калькулятор калорий и прогресс веса</h2>
+
+<div id="formDiv">
+  <label>Пол:</label>
+  <select id="gender">
+    <option value="female">Женщина</option>
+    <option value="male">Мужчина</option>
+  </select>
+
+  <label>Возраст:</label>
+  <input type="number" id="age" min="1" max="120">
+
+  <label>Рост (см):</label>
+  <input type="number" id="height" min="50" max="250">
+
+  <label>Вес (кг):</label>
+  <input type="number" id="weight" min="20" max="300">
+
+  <label>Объём талии (см):</label>
+  <input type="number" id="waist" min="30" max="200">
+
+  <label>Уровень активности:</label>
+  <select id="activity">
+    <option value="1.2">Сидячий образ жизни</option>
+    <option value="1.375">Легкая активность</option>
+    <option value="1.55">Средняя активность</option>
+    <option value="1.725">Высокая активность</option>
+    <option value="1.9">Очень высокая активность</option>
+  </select>
+
+  <button onclick="saveData()">Сохранить данные</button>
+</div>
+
+<div id="resultsDiv"></div>
+
+<div id="chartContainer">
+  <canvas id="progressChart"></canvas>
+</div>
+
+<script>
+const dataKey = 'calorieAppData';
+
+// Загрузка истории из LocalStorage
+let history = JSON.parse(localStorage.getItem(dataKey)) || [];
+
+// Сохраняем новые данные
+function saveData() {
+  const gender = document.getElementById('gender').value;
+  const age = parseInt(document.getElementById('age').value);
+  const height = parseInt(document.getElementById('height').value);
+  const weight = parseFloat(document.getElementById('weight').value);
+  const waist = parseFloat(document.getElementById('waist').value);
+  const activity = parseFloat(document.getElementById('activity').value);
+  const date = new Date().toLocaleDateString();
+
+  if (!age || !height || !weight || !waist) {
+    alert('Пожалуйста, заполните все поля.');
+    return;
+  }
+
+  // BMR
+  let BMR = gender === 'female' ? 10*weight + 6.25*height - 5*age -161 : 10*weight + 6.25*height - 5*age + 5;
+  let TDEE = BMR * activity;
+
+  let safeCalories = Math.round(TDEE*0.8);
+  let fastCalories = Math.round(TDEE*0.7);
+  let extremeCalories = Math.round(TDEE*0.6);
+
+  // Потеря веса
+  let weekLossSafe = ((TDEE - safeCalories)*7/7700).toFixed(2);
+  let monthLossSafe = (weekLossSafe*4.3).toFixed(2);
+
+  let weekLossFast = ((TDEE - fastCalories)*7/7700).toFixed(2);
+  let monthLossFast = (weekLossFast*4.3).toFixed(2);
+
+  let weekLossExtreme = ((TDEE - extremeCalories)*7/7700).toFixed(2);
+  let monthLossExtreme = (weekLossExtreme*4.3).toFixed(2);
+
+  // Добавляем запись в историю
+  history.push({date, weight, waist, safeCalories, fastCalories, extremeCalories});
+  localStorage.setItem(dataKey, JSON.stringify(history));
+
+  // Вывод результатов
+  let warning = '';
+  if ((gender==='female' && safeCalories<1200) || (gender==='male' && safeCalories<1400)) {
+    warning = '<p class="warning">Внимание: слишком низкая калорийность!</p>';
+  }
+
+  document.getElementById('resultsDiv').innerHTML = `
+    <h3>Результаты на ${date}</h3>
+    ${warning}
+    <p>Суточная норма (TDEE): ${Math.round(TDEE)} ккал</p>
+    <p>Безопасный режим: ${safeCalories} ккал → неделю ~${weekLossSafe} кг, месяц ~${monthLossSafe} кг</p>
+    <p>Быстрый режим: ${fastCalories} ккал → неделю ~${weekLossFast} кг, месяц ~${monthLossFast} кг</p>
+    <p>Экстренный режим: ${extremeCalories} ккал → неделю ~${weekLossExtreme} кг, месяц ~${monthLossExtreme} кг</p>
+  `;
+
+  updateChart();
+}
+
+// Построение графика истории
+function updateChart() {
+  const ctx = document.getElementById('progressChart').getContext('2d');
+  const labels = history.map(h => h.date);
+  const weights = history.map(h => h.weight);
+  const waists = history.map(h => h.waist);
+
+  if (window.progressChart) window.progressChart.destroy();
+
+  window.progressChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Вес (кг)', data: weights, borderColor: 'blue', fill: false },
+        { label: 'Талия (см)', data: waists, borderColor: 'red', fill: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top' } }
+    }
+  });
+}
+
+// Загружаем график при старте
+updateChart();
+</script>
+
+</body>
+</html>
